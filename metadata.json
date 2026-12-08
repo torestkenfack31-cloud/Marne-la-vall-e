@@ -1,0 +1,8 @@
+{
+  "name": "MARNE LA VALLÉE BTS",
+  "description": "Établissement d'enseignement supérieur spécialisé dans la préparation aux BTS en alternance, en formation initiale et à distance à Champs-sur-Marne (Cité Descartes).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
