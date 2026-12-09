@@ -27,7 +27,6 @@ import {
   SCHOOL_INFO,
 } from '../data/schoolData';
 import {
-  EXACT_BTS_PAGES,
   EXACT_ESPACE_INFO,
   EXACT_MOYENS_FINANCEMENT_TABLE,
   EXACT_PAGE_BLOCKS,
@@ -35,6 +34,7 @@ import {
   EXACT_TARIFS_SCOLARITE_TABLE,
   ExactBlock,
 } from '../data/exactPagesData';
+import { BtsProgramPage } from './BtsProgramPage';
 
 interface SubPageProps {
   page: Exclude<PageId, 'home'>;
@@ -872,182 +872,10 @@ export const SubPages: React.FC<SubPageProps> = ({
   }
 
   /* ───────────────────────────────────────────────────────────────
-     5. FICHE PROGRAMME BTS (16 pages exactes depuis EXACT_BTS_PAGES)
+     5. FICHE PROGRAMME BTS (16 pages exactes structurées titre après titre)
      ─────────────────────────────────────────────────────────────── */
   if (page === 'bts-detail') {
-    const exactBts = EXACT_BTS_PAGES[activeBts.id];
-    const related = BTS_PROGRAMS.filter(
-      (p) => p.category === activeBts.category && p.id !== activeBts.id
-    );
-    const presSec = exactBts?.sections.find((s) => s.heading === 'Présentation');
-    const leadPara =
-      presSec?.items.find(
-        (it) =>
-          it.type === 'p' &&
-          !it.text.startsWith('Titre enregistré') &&
-          !it.text.startsWith('Certification :')
-      )?.text || activeBts.summary;
-
-    return (
-      <>
-        <PageBanner
-          breadcrumb={activeBts.shortTitle}
-          eyebrow={`${activeBts.category} · ${activeBts.rncp} · ${activeBts.level}`}
-          title={exactBts?.h1 || activeBts.title}
-          description={leadPara}
-          image={activeBts.image}
-          onBack={() => onNavigate('home')}
-          ctaLabel="Je candidate à ce BTS"
-          onCta={() => onNavigate('candidater', { tab: 'post-bac', bts: activeBts })}
-          meta={activeBts.modalities.slice(0, 3).join(' · ')}
-        />
-
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10 py-10 lg:py-14 space-y-10">
-          {/* Quick Header Card with Photo + Action Buttons */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch rounded-2xl border border-slate-200/90 bg-white p-6 lg:p-8">
-            <div className="lg:col-span-7 flex flex-col justify-between">
-              <div>
-                <div className="text-xs font-semibold tracking-wider text-[#0D8A84]">
-                  {activeBts.category} · {activeBts.level}
-                </div>
-                <h2 className="mt-2 font-display text-2xl lg:text-3xl font-bold leading-tight text-[#27293E]">
-                  {activeBts.title}
-                </h2>
-                <p className="mt-4 text-[15.5px] leading-[1.75] text-[#3B4E63]">{leadPara}</p>
-              </div>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('candidater', { tab: 'post-bac', bts: activeBts })}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#DD5350] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#C3403D] transition-colors cursor-pointer"
-                >
-                  <span>Je candidate à ce BTS</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('tarifs')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-medium text-[#27293E] hover:border-[#14B4AC] transition-colors cursor-pointer"
-                >
-                  <span>Tarifs &amp; Financements</span>
-                </button>
-              </div>
-            </div>
-            <div className="lg:col-span-5 rounded-xl overflow-hidden border border-slate-200/80 min-h-[240px]">
-              <img
-                src={activeBts.image}
-                alt={activeBts.title}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-            </div>
-          </div>
-
-          {/* Exact Verbatim Sections from WordPress page */}
-          {exactBts && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {exactBts.sections.map((sec, idx) => {
-                const isWide =
-                  sec.heading === 'Présentation' ||
-                  sec.heading === 'Objectifs de la formation' ||
-                  sec.heading === 'Programme de la formation' ||
-                  sec.heading === 'Débouchés';
-                const tone =
-                  sec.heading === "Poursuite d'étude"
-                    ? 'border-[#DD5350]/25 bg-[#FDF2F2]'
-                    : sec.heading === 'Modalités et délais d’accès' || sec.heading === 'Financement'
-                      ? 'border-[#14B4AC]/30 bg-[#EEF8F7]'
-                      : 'border-slate-200/90 bg-white';
-
-                return (
-                  <section
-                    key={`${sec.heading}-${idx}`}
-                    className={`rounded-2xl border p-7 ${tone} ${isWide ? 'lg:col-span-2' : ''}`}
-                  >
-                    <h2 className="font-display text-xl lg:text-2xl font-bold text-[#27293E]">
-                      {sec.heading}
-                    </h2>
-                    <div className="mt-4 space-y-3">
-                      {sec.items.map((item, ii) => {
-                        if (item.type === 'sub') {
-                          return (
-                            <h3
-                              key={ii}
-                              className="pt-2 font-display text-base font-bold text-[#27293E]"
-                            >
-                              {item.text}
-                            </h3>
-                          );
-                        }
-                        if (item.type === 'li') {
-                          return (
-                            <div
-                              key={ii}
-                              className="flex items-start gap-2.5 text-[15px] leading-relaxed text-[#3B4E63]"
-                            >
-                              <CheckCircle2 className="h-4 w-4 text-[#14B4AC] mt-1 shrink-0" />
-                              <span>{item.text}</span>
-                            </div>
-                          );
-                        }
-                        if (item.text.includes('https://marnevalleebts.fr/tarifs-et-financements/')) {
-                          const prefix = item.text.replace(
-                            'https://marnevalleebts.fr/tarifs-et-financements/',
-                            ''
-                          );
-                          return (
-                            <div key={ii} className="text-[15px] leading-relaxed text-[#3B4E63]">
-                              <span>{prefix}</span>
-                              <button
-                                type="button"
-                                onClick={() => onNavigate('tarifs')}
-                                className="font-semibold text-[#0D8A84] underline hover:text-[#DD5350] cursor-pointer"
-                              >
-                                https://marnevalleebts.fr/tarifs-et-financements/
-                              </button>
-                            </div>
-                          );
-                        }
-                        return (
-                          <RenderTextLines
-                            key={ii}
-                            text={item.text}
-                            className="text-[15px] leading-[1.7] text-[#3B4E63]"
-                          />
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          )}
-
-          {related.length > 0 && (
-            <div className="pt-10 border-t border-slate-200">
-              <h2 className="font-display text-xl font-bold text-[#27293E] mb-5">
-                Autres formations de la filière {activeBts.category}
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {related.map((prog) => (
-                  <button
-                    key={prog.id}
-                    type="button"
-                    onClick={() => onNavigate('bts-detail', { bts: prog })}
-                    className="rounded-xl border border-slate-200 bg-white p-5 text-left hover:border-[#14B4AC] transition-colors cursor-pointer"
-                  >
-                    <div className="text-xs font-medium text-[#0D8A84]">{prog.rncp}</div>
-                    <div className="mt-1 font-display text-base font-bold text-[#27293E]">
-                      {prog.title}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </>
-    );
+    return <BtsProgramPage activeBts={activeBts} onNavigate={onNavigate} />;
   }
 
   /* ───────────────────────────────────────────────────────────────

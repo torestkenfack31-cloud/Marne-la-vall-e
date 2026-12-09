@@ -1,5 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, useInView, AnimatePresence } from 'motion/react';
+import {
+  motion,
+  useInView,
+  AnimatePresence,
+  useScroll,
+  useTransform,
+  useSpring,
+  useMotionValue,
+  useMotionTemplate,
+} from 'motion/react';
 import {
   ArrowRight,
   ChevronLeft,
@@ -41,6 +50,75 @@ interface HomeViewProps {
 
 const EASE_SOFT = [0.16, 1, 0.3, 1] as const;
 
+const STUDIO_SCENES = {
+  atelier: '/src/assets/images/campus_innovation_atelier_1796812020750.jpg',
+  jury: '/src/assets/images/bts_soutenance_jury_1796813153749.jpg',
+  entreprise: '/src/assets/images/bts_entreprises_partenariat_1796813153583.jpg',
+  cyberLab: '/src/assets/images/bts_cyber_reseaux_lab_1796813155303.jpg',
+  gastronomie: '/src/assets/images/bts_gastronomie_management_1796813155361.jpg',
+  bibliotheque: '/src/assets/images/bts_etudiants_bibliotheque_1796813155577.jpg',
+  diplome: '/src/assets/images/bts_ceremonie_diplome_1796813155971.jpg',
+  finance: '/src/assets/images/filiere_finance_banque_1796812019876.jpg',
+  tourisme: '/src/assets/images/filiere_tourisme_hotellerie_1796812020467.jpg',
+  modeLuxe: '/src/assets/images/filiere_mode_luxe_1796812021196.jpg',
+};
+
+const HERO_GALLERY = [
+  {
+    label: 'Cité Descartes',
+    src: IMAGES.heroCampus,
+    alt: 'Campus MARNE LA VALLÉE BTS à la Cité Descartes',
+  },
+  {
+    label: 'Atelier Projets',
+    src: STUDIO_SCENES.atelier,
+    alt: 'Étudiants en séance collaborative à MARNE LA VALLÉE BTS',
+  },
+  {
+    label: 'Immersion Entreprise',
+    src: STUDIO_SCENES.entreprise,
+    alt: 'Accompagnement en alternance avec nos entreprises partenaires',
+  },
+  {
+    label: 'Promotion & Diplôme',
+    src: STUDIO_SCENES.diplome,
+    alt: 'Réussite et remise de diplômes à Marne-la-Vallée',
+  },
+];
+
+function getProgramCardImage(prog: BtsProgram): string {
+  switch (prog.id) {
+    case 'banque':
+    case 'assurance':
+      return STUDIO_SCENES.finance;
+    case 'cg':
+      return STUDIO_SCENES.entreprise;
+    case 'muh':
+    case 'tourisme':
+      return STUDIO_SCENES.tourisme;
+    case 'mur':
+    case 'mupc':
+      return STUDIO_SCENES.gastronomie;
+    case 'ciel':
+      return STUDIO_SCENES.cyberLab;
+    case 'sio':
+      return IMAGES.techData;
+    case 'm2v':
+    case 'mco-luxe':
+      return STUDIO_SCENES.modeLuxe;
+    case 'cgpme':
+      return STUDIO_SCENES.atelier;
+    case 'sam':
+      return STUDIO_SCENES.jury;
+    case 'ci':
+      return STUDIO_SCENES.bibliotheque;
+    case 'ndrc':
+    case 'mco':
+    default:
+      return IMAGES.commerceVente;
+  }
+}
+
 /* Animated Number Counter */
 const AnimatedCounter: React.FC<{
   target: number;
@@ -49,12 +127,14 @@ const AnimatedCounter: React.FC<{
 }> = ({ target, prefix = '', suffix = '' }) => {
   const ref = useRef<HTMLSpanElement>(null);
   const isInView = useInView(ref, { once: true, amount: 0.4 });
-  const [value, setValue] = useState(0);
+  const [value, setValue] = useState(target);
+  const [hasAnimated, setHasAnimated] = useState(false);
 
   useEffect(() => {
-    if (!isInView) return;
+    if (!isInView || hasAnimated) return;
+    setHasAnimated(true);
     let rafId = 0;
-    const duration = 1250;
+    const duration = 1100;
     const start = performance.now();
 
     const step = (now: number) => {
@@ -67,7 +147,7 @@ const AnimatedCounter: React.FC<{
     };
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [isInView, target]);
+  }, [isInView, hasAnimated, target]);
 
   return (
     <span ref={ref} className="tabular-nums">
@@ -159,7 +239,7 @@ const INSTAGRAM_POSTS = [
   },
   {
     id: 'ig-2',
-    image: IMAGES.commerceVente,
+    image: STUDIO_SCENES.jury,
     title: 'Filière Commerce & Vente en action',
     caption:
       'Nos étudiants en BTS NDRC et BTS MCO préparent leurs études de cas réels encadrés par leurs professeurs référents.',
@@ -167,7 +247,7 @@ const INSTAGRAM_POSTS = [
   },
   {
     id: 'ig-3',
-    image: IMAGES.techData,
+    image: STUDIO_SCENES.cyberLab,
     title: 'Technologie, Data & Cybersécurité',
     caption:
       'Immersion pratique au cœur des cursus BTS SIO et BTS CIEL : projets réseaux, solutions informatiques et innovation digitale.',
@@ -175,10 +255,10 @@ const INSTAGRAM_POSTS = [
   },
   {
     id: 'ig-4',
-    image: IMAGES.campusDistance,
-    title: 'Campus à Distance & Suivi personnalisé',
+    image: STUDIO_SCENES.diplome,
+    title: 'Campus à Distance & Réussite',
     caption:
-      'Supports postaux complets, plateforme e-learning 24h/24 et accompagnement individuel par votre professeur référent.',
+      'Supports postaux complets, plateforme e-learning 24h/24 et accompagnement individuel par votre professeur référent jusqu’au diplôme.',
     date: 'E-learning · @marnelavalleebts',
   },
 ];
@@ -211,10 +291,46 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   const [studyModePreview, setStudyModePreview] = useState<'initial' | 'alternance'>('alternance');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [selectedPost, setSelectedPost] = useState<(typeof INSTAGRAM_POSTS)[number] | null>(null);
+  const [heroSceneIdx, setHeroSceneIdx] = useState<number>(0);
   const [campusGalleryIdx, setCampusGalleryIdx] = useState<number>(0);
   const [activeTransportIdx, setActiveTransportIdx] = useState<number>(0);
   const [activeDistanceStep, setActiveDistanceStep] = useState<number>(0);
   const sliderRef = useRef<HTMLDivElement>(null);
+  const aboutRef = useRef<HTMLElement>(null);
+
+  const { scrollY, scrollYProgress } = useScroll();
+  const scaleScrollProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+  const heroParallaxY = useTransform(scrollY, [0, 680], [0, 56]);
+
+  const { scrollYProgress: aboutProgress } = useScroll({
+    target: aboutRef,
+    offset: ['start end', 'end start'],
+  });
+  const floatingPhotoY = useTransform(aboutProgress, [0, 1], [16, -20]);
+
+  /* Interactive pointer spotlight inside the hero banner */
+  const mouseX = useMotionValue(680);
+  const mouseY = useMotionValue(260);
+  const smoothMouseX = useSpring(mouseX, { stiffness: 120, damping: 24 });
+  const smoothMouseY = useSpring(mouseY, { stiffness: 120, damping: 24 });
+  const heroSpotlight = useMotionTemplate`radial-gradient(520px circle at ${smoothMouseX}px ${smoothMouseY}px, rgba(20, 180, 172, 0.22), rgba(238, 90, 40, 0.08) 45%, transparent 72%)`;
+
+  const handleHeroPointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    mouseX.set(e.clientX - rect.left);
+    mouseY.set(e.clientY - rect.top);
+  };
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroSceneIdx((prev) => (prev + 1) % HERO_GALLERY.length);
+    }, 6200);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const filteredPrograms =
     selectedCategory === 'Tous'
@@ -228,144 +344,298 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   };
 
   return (
-    <div className="w-full">
-      {/* 1. ARCHITECTURAL HERO — Tri-Color Palette (#27293E Indigo + #14B4AC Turquoise + #DD5350 Coral) */}
-      <section className="pt-3 pb-14 lg:pt-4 lg:pb-20 bg-[#F8F9FC]">
-        <div className="mx-auto max-w-[1360px] px-3 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-2xl lg:rounded-3xl bg-[#27293E] min-h-[520px] lg:min-h-[570px] flex flex-col justify-between shadow-[0_28px_70px_rgba(39,41,62,0.24)]">
-            <img
-              src={IMAGES.heroCampus}
-              alt="Campus MARNE LA VALLÉE BTS à la Cité Descartes"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover object-center opacity-80"
-            />
-            {/* Deep Indigo + Turquoise + subtle Coral atmospheric scrim */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#27293E]/95 via-[#27293E]/82 to-[#27293E]/35" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E] via-transparent to-[#27293E]/55" />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -right-20 h-96 w-96 rounded-full bg-[#14B4AC]/22 blur-3xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-[#DD5350]/16 blur-3xl"
-            />
+    <div className="w-full bg-[#F8F9FC]">
+      {/* Barre de progression fluide aux 3 couleurs */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: scaleScrollProgress }}
+        className="pointer-events-none fixed top-0 left-0 right-0 z-50 h-[3px] origin-left bg-gradient-to-r from-[#27293E] via-[#14B4AC] to-[#EE5A28]"
+      />
+      {/* 1. BANNIÈRE D'ACCUEIL PLEINE SECTION — Mouvement cinématique, parallaxe souris & 3 couleurs (#27293E · #14B4AC · #EE5A28) */}
+      <section className="relative w-full bg-[#F8F9FC] pb-14 lg:pb-20">
+        <div
+          onMouseMove={handleHeroPointerMove}
+          className="relative w-full overflow-hidden bg-[#27293E] min-h-[560px] lg:min-h-[650px] flex flex-col justify-between shadow-[0_24px_60px_rgba(39,41,62,0.22)]"
+        >
+          {/* Multi-scene animated photographic backdrop + Ken Burns + scroll parallax */}
+          <motion.div
+            style={{ y: heroParallaxY }}
+            className="pointer-events-none absolute -inset-6"
+          >
+            <AnimatePresence mode="sync">
+              <motion.img
+                key={HERO_GALLERY[heroSceneIdx].src}
+                src={HERO_GALLERY[heroSceneIdx].src}
+                alt={HERO_GALLERY[heroSceneIdx].alt}
+                referrerPolicy="no-referrer"
+                initial={{ opacity: 0, scale: 1.09 }}
+                animate={{ opacity: 0.9, scale: 1.02 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1.35, ease: EASE_SOFT }}
+                className="animate-ken-burns absolute inset-0 h-full w-full object-cover object-center"
+              />
+            </AnimatePresence>
+          </motion.div>
 
-            {/* Top Hero Announcement Bar */}
-            <div className="relative z-10 px-6 sm:px-10 lg:px-14 pt-6 sm:pt-8">
-              <div className="border-b border-white/15 pb-3.5 text-xs sm:text-[13.5px] font-medium text-[#7FE5DF]">
-                {SCHOOL_INFO.announcement}
-              </div>
-            </div>
+          {/* Voile de lisibilité équilibré + spotlight interactif au survol */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#27293E]/94 via-[#27293E]/74 to-[#27293E]/18" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E] via-transparent to-[#27293E]/48" />
+          <motion.div
+            aria-hidden="true"
+            style={{ background: heroSpotlight }}
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          />
 
-            {/* Main Hero Content */}
-            <div className="relative z-10 px-6 sm:px-10 lg:px-14 py-10 lg:py-14 max-w-3xl">
-              <p className="text-xs sm:text-sm font-medium tracking-wide text-[#7FE5DF]">
-                École spécialisée en business et management — MARNE LA VALLÉE BTS
-              </p>
-              <h1 className="mt-3 font-display text-[clamp(2.35rem,4.8vw,3.75rem)] font-bold leading-[1.08] tracking-tight text-white">
-                MARNE LA VALLÉE BTS
-              </h1>
-              <p className="mt-5 text-[15.5px] sm:text-[17px] leading-[1.7] text-white/90 max-w-2xl">
-                MARNE LA VALLÉE BTS est un établissement d’enseignement supérieur spécialisé dans la préparation aux BTS des métiers du business, du management et du digital. Nous formons une nouvelle génération de techniciens supérieurs compétents, ambitieux et immédiatement opérationnels dès l’obtention de leur diplôme Bac+2.
-              </p>
+          {/* Halos dynamiques Turquoise & Orange */}
+          <div
+            aria-hidden="true"
+            className="animate-orb-drift pointer-events-none absolute -top-24 right-12 h-[420px] w-[420px] rounded-full bg-[#14B4AC]/22 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="animate-orb-drift-reverse pointer-events-none absolute -bottom-24 left-1/3 h-80 w-80 rounded-full bg-[#EE5A28]/18 blur-3xl"
+          />
 
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('candidater', { tab: 'post-bac' })}
-                  className="inline-flex items-center gap-2.5 rounded-xl bg-[#DD5350] px-7 py-3.5 text-[15px] font-semibold text-white shadow-[0_14px_30px_rgba(221,83,80,0.36)] transition-all duration-200 hover:bg-[#C3403D] hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
-                >
-                  <span>Je candidate maintenant</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    document.getElementById('formations')?.scrollIntoView({ behavior: 'smooth' })
-                  }
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#14B4AC]/65 bg-[#27293E]/65 backdrop-blur-md px-6 py-3.5 text-[14.5px] font-medium text-white transition-all duration-200 hover:bg-[#14B4AC] hover:border-[#14B4AC] whitespace-nowrap cursor-pointer"
-                >
-                  <span>Découvrir nos formations</span>
-                </button>
-              </div>
+          {/* Ligne signature des 3 couleurs en haut de la bannière */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-[#27293E] via-[#14B4AC] to-[#EE5A28] z-20"
+          />
+
+          {/* Barre d'annonce des rentrées */}
+          <div className="relative z-10 w-full">
+            <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10 pt-6 sm:pt-8">
+              <motion.div
+                initial={{ y: -8 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.45, ease: EASE_SOFT }}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3.5 text-xs sm:text-[13.5px] font-medium text-[#7FE5DF]"
+              >
+                <span>{SCHOOL_INFO.announcement}</span>
+                <span className="hidden md:inline-block text-white/80 tabular-nums">
+                  Cité Descartes · {SCHOOL_INFO.phonesShort}
+                </span>
+              </motion.div>
             </div>
           </div>
 
-          {/* 4-Column Elevated Card Strip immediately below Hero */}
-          <div className="relative z-20 -mt-7 mx-auto max-w-[1260px] px-2 sm:px-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 lg:gap-4">
-              {HOME_PILLARS.map((pillar, idx) => {
-                const accents = [
-                  { num: 'text-[#27293E]', bar: 'bg-[#27293E]', border: 'hover:border-[#27293E]' },
-                  { num: 'text-[#0D8A84]', bar: 'bg-[#14B4AC]', border: 'hover:border-[#14B4AC]' },
-                  { num: 'text-[#DD5350]', bar: 'bg-[#DD5350]', border: 'hover:border-[#DD5350]' },
-                  { num: 'text-[#0D8A84]', bar: 'bg-[#14B4AC]', border: 'hover:border-[#14B4AC]' },
-                ][idx % 4];
-                return (
-                  <motion.div
-                    key={pillar.title}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_SOFT }}
-                    className={`rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_14px_34px_rgba(39,41,62,0.07)] transition-all duration-200 hover:-translate-y-1 ${accents.border}`}
+          {/* Contenu principal + Galerie interactive vivante à droite */}
+          <div className="relative z-10 w-full">
+            <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10 pt-10 pb-20 lg:pt-14 lg:pb-24 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
+              <motion.div
+                initial={{ y: 14 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.55, ease: EASE_SOFT }}
+                className="max-w-3xl"
+              >
+                <div className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium tracking-wide text-[#7FE5DF]">
+                  <motion.span
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.6, ease: EASE_SOFT }}
+                    className="h-[2px] w-7 origin-left bg-[#EE5A28]"
+                    aria-hidden="true"
+                  />
+                  <span>École spécialisée en business et management — MARNE LA VALLÉE BTS</span>
+                </div>
+                <h1 className="mt-3.5 font-display text-[clamp(2.4rem,4.9vw,3.9rem)] font-bold leading-[1.07] tracking-tight text-white">
+                  MARNE LA VALLÉE BTS
+                </h1>
+                <p className="mt-5 text-[15.5px] sm:text-[17px] leading-[1.72] text-white/92 max-w-2xl">
+                  MARNE LA VALLÉE BTS est un établissement d’enseignement supérieur spécialisé dans la préparation aux BTS des métiers du business, du management et du digital. Nous formons une nouvelle génération de techniciens supérieurs compétents, ambitieux et immédiatement opérationnels dès l’obtention de leur diplôme Bac+2.
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                  <motion.button
+                    type="button"
+                    whileHover={{ y: -2, scale: 1.015 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => onNavigate('candidater', { tab: 'post-bac' })}
+                    className="group relative overflow-hidden inline-flex items-center gap-2.5 rounded-xl bg-[#EE5A28] px-7 py-3.5 text-[15px] font-semibold text-white shadow-[0_14px_32px_rgba(238,90,40,0.38)] transition-colors duration-200 hover:bg-[#D84B1D] whitespace-nowrap cursor-pointer"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs font-bold tabular-nums ${accents.num}`}>
-                        0{idx + 1}.
-                      </span>
-                      <span className={`h-1 w-7 rounded-full ${accents.bar}`} aria-hidden="true" />
-                    </div>
-                    <h2 className="mt-3 font-display text-[17px] font-bold leading-snug text-[#27293E] first-letter:uppercase">
-                      {pillar.title}
-                    </h2>
-                    <p className="mt-2 text-[13.5px] leading-relaxed text-[#4A5968]">
-                      {pillar.description}
-                    </p>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full"
+                    />
+                    <span className="relative z-10">Je candidate maintenant</span>
+                    <ArrowRight className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileHover={{ y: -2, scale: 1.015 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() =>
+                      document.getElementById('formations')?.scrollIntoView({ behavior: 'smooth' })
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#14B4AC]/70 bg-[#27293E]/70 backdrop-blur-md px-6 py-3.5 text-[14.5px] font-medium text-white transition-all duration-200 hover:bg-[#14B4AC] hover:border-[#14B4AC] hover:shadow-[0_12px_28px_rgba(20,180,172,0.32)] whitespace-nowrap cursor-pointer"
+                  >
+                    <span>Découvrir nos formations</span>
+                  </motion.button>
+                </div>
+              </motion.div>
+
+              {/* Sélecteur de scènes campus réelles avec barre de progression temporelle */}
+              <motion.div
+                initial={{ y: 14 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.65, ease: EASE_SOFT }}
+                className="flex flex-col items-start lg:items-end gap-2.5 shrink-0"
+              >
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={HERO_GALLERY[heroSceneIdx].label}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.25 }}
+                    className="flex items-center gap-2 text-[11.5px] font-semibold tracking-wider text-white/85"
+                  >
+                    <span className="text-[#FF8C66]">0{heroSceneIdx + 1}.</span>
+                    <span>{HERO_GALLERY[heroSceneIdx].label}</span>
                   </motion.div>
-                );
-              })}
+                </AnimatePresence>
+                <div className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#27293E]/82 backdrop-blur-xl p-2 shadow-2xl">
+                  {HERO_GALLERY.map((sc, sIdx) => {
+                    const isSel = heroSceneIdx === sIdx;
+                    return (
+                      <motion.button
+                        key={sc.label}
+                        type="button"
+                        whileHover={{ y: -2 }}
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => setHeroSceneIdx(sIdx)}
+                        aria-label={sc.label}
+                        className={`group relative h-14 w-16 sm:h-16 sm:w-20 overflow-hidden rounded-xl transition-all duration-300 cursor-pointer ${
+                          isSel
+                            ? 'ring-2 ring-[#14B4AC] scale-[1.04]'
+                            : 'opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={sc.src}
+                          alt={sc.label}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E]/85 via-transparent to-transparent" />
+                        <span
+                          className={`absolute bottom-1.5 left-1.5 right-1.5 text-left text-[10px] font-bold truncate ${
+                            isSel ? 'text-[#7FE5DF]' : 'text-white'
+                          }`}
+                        >
+                          0{sIdx + 1}
+                        </span>
+                        {isSel && (
+                          <motion.span
+                            key={`progress-${heroSceneIdx}`}
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: 1 }}
+                            transition={{ duration: 6.2, ease: 'linear' }}
+                            className="pointer-events-none absolute bottom-0 inset-x-0 h-[2.5px] origin-left bg-[#EE5A28]"
+                          />
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </motion.div>
             </div>
+          </div>
+        </div>
+
+        {/* 4 Cartes Piliers chevauchant élégamment le bas de la bannière pleine section */}
+        <div className="relative z-20 -mt-10 mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 lg:gap-4">
+            {HOME_PILLARS.map((pillar, idx) => {
+              const accents = [
+                { num: 'text-[#27293E]', bar: 'bg-[#27293E]', border: 'hover:border-[#27293E]' },
+                { num: 'text-[#0D8A84]', bar: 'bg-[#14B4AC]', border: 'hover:border-[#14B4AC]' },
+                { num: 'text-[#EE5A28]', bar: 'bg-[#EE5A28]', border: 'hover:border-[#EE5A28]' },
+                { num: 'text-[#0D8A84]', bar: 'bg-[#14B4AC]', border: 'hover:border-[#14B4AC]' },
+              ][idx % 4];
+              return (
+                <motion.div
+                  key={pillar.title}
+                  initial={{ y: 12 }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.4, delay: idx * 0.05, ease: EASE_SOFT }}
+                  whileHover={{ y: -6, transition: { duration: 0.2, ease: EASE_SOFT } }}
+                  className={`group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_14px_34px_rgba(39,41,62,0.08)] hover:shadow-[0_22px_46px_rgba(39,41,62,0.14)] transition-colors duration-200 ${accents.border}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute bottom-0 inset-x-0 h-[3px] origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100 ${accents.bar}`}
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className={`text-xs font-bold tabular-nums transition-transform duration-200 group-hover:scale-110 ${accents.num}`}>
+                      0{idx + 1}.
+                    </span>
+                    <span
+                      className={`h-1 w-7 rounded-full transition-all duration-300 group-hover:w-11 ${accents.bar}`}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <h2 className="mt-3 font-display text-[17px] font-bold leading-snug text-[#27293E] first-letter:uppercase">
+                    {pillar.title}
+                  </h2>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-[#4A5968]">
+                    {pillar.description}
+                  </p>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* 2. À PROPOS DE MARNE LA VALLÉE BTS + ACCESSIBILITÉ */}
-      <section className="py-16 lg:py-24 bg-white border-t border-slate-200/70">
+      {/* 2. À PROPOS DE MARNE LA VALLÉE BTS + ACCESSIBILITÉ (Composition photo double plan + parallaxe) */}
+      <section ref={aboutRef} className="py-16 lg:py-24 bg-white border-t border-slate-200/70">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.55, ease: EASE_SOFT }}
-              className="lg:col-span-5 relative min-h-[280px] lg:min-h-[420px] rounded-2xl overflow-hidden border border-slate-200/80 bg-[#27293E] shadow-sm"
-            >
+            <div className="lg:col-span-5 relative min-h-[300px] lg:min-h-[430px] rounded-2xl overflow-hidden border border-slate-200/80 bg-[#27293E] shadow-[0_18px_42px_rgba(39,41,62,0.1)] group">
               <img
                 src={IMAGES.campusChamps}
                 alt="Campus de Champs-sur-Marne à la Cité Descartes"
                 referrerPolicy="no-referrer"
-                className="h-full w-full lg:h-full object-cover"
+                className="h-full w-full lg:h-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E]/85 via-transparent to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 text-white">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E]/90 via-[#27293E]/20 to-transparent" />
+              <div className="pointer-events-none absolute top-4 right-4 h-5 w-5 border-t border-r border-[#14B4AC]/80 transition-transform duration-300 group-hover:scale-125" />
+
+              {/* Photo secondaire incrustée avec parallaxe au scroll et flottement doux */}
+              <motion.div
+                style={{ y: floatingPhotoY }}
+                whileHover={{ y: -6, scale: 1.03 }}
+                transition={{ duration: 0.25, ease: EASE_SOFT }}
+                className="animate-float-gentle hidden sm:block absolute top-5 left-5 w-44 overflow-hidden rounded-xl border border-white/25 bg-[#27293E] shadow-[0_18px_36px_rgba(0,0,0,0.4)]"
+              >
+                <div className="h-24 w-full overflow-hidden">
+                  <img
+                    src={STUDIO_SCENES.bibliotheque}
+                    alt="Espace de travail étudiant MARNE LA VALLÉE BTS"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  />
+                </div>
+                <div className="px-3 py-2 text-[11px] font-semibold text-[#7FE5DF]">
+                  Vie étudiante · Cité Descartes
+                </div>
+              </motion.div>
+
+              <div className="absolute bottom-5 left-5 right-5 text-white transition-transform duration-300 group-hover:-translate-y-1">
+                <div className="h-0.5 w-10 bg-[#EE5A28] mb-2 transition-all duration-300 group-hover:w-16" aria-hidden="true" />
                 <div className="text-xs font-medium text-[#7FE5DF]">Cité Descartes · Île-de-France</div>
                 <div className="mt-0.5 font-display text-lg font-bold">
                   14 Rue Albert Einstein, 77420 Champs-sur-Marne
                 </div>
               </div>
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: EASE_SOFT }}
-              className="lg:col-span-7 flex flex-col justify-between"
-            >
+            <div className="lg:col-span-7 flex flex-col justify-between">
               <div>
-                <div className="text-xs font-semibold tracking-wider text-[#DD5350]">
-                  À PROPOS de marne la vallée bts
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#EE5A28]">
+                  <span className="h-[2px] w-6 bg-[#EE5A28]" aria-hidden="true" />
+                  <span>À PROPOS de marne la vallée bts</span>
                 </div>
                 <h2 className="mt-3 font-display text-3xl lg:text-[38px] font-bold leading-[1.18] text-[#27293E]">
                   Bienvenue chez MARNE LA VALLÉE BTS, former les leaders de demain.
@@ -377,15 +647,19 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate('presentation')}
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-[#27293E] hover:text-[#DD5350] transition-colors cursor-pointer"
+                    className="group inline-flex items-center gap-2 text-sm font-semibold text-[#27293E] hover:text-[#EE5A28] transition-colors cursor-pointer"
                   >
                     <span>Découvrir la présentation de l’école</span>
-                    <ArrowRight className="h-4 w-4 text-[#DD5350]" />
+                    <ArrowRight className="h-4 w-4 text-[#EE5A28] transition-transform duration-200 group-hover:translate-x-1" />
                   </button>
                 </div>
               </div>
 
-              <div className="mt-8 rounded-2xl border border-[#14B4AC]/30 bg-[#F8F9FC] p-6 lg:p-7 shadow-[0_10px_28px_rgba(39,41,62,0.04)]">
+              <motion.div
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.2, ease: EASE_SOFT }}
+                className="mt-8 rounded-2xl border border-[#14B4AC]/35 bg-[#EEF8F7] p-6 lg:p-7 shadow-[0_10px_28px_rgba(39,41,62,0.04)] hover:border-[#14B4AC] transition-colors"
+              >
                 <h3 className="font-display text-lg font-bold text-[#27293E]">
                   Tous nos campus sont accessibles aux personnes en situation de handicap
                 </h3>
@@ -395,26 +669,26 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('espace-info')}
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0D8A84] hover:text-[#DD5350] transition-colors cursor-pointer"
+                  className="group mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0D8A84] hover:text-[#EE5A28] transition-colors cursor-pointer"
                 >
                   <span>Plus d'infos</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </button>
-              </div>
-            </motion.div>
+              </motion.div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 3. COMPTEUR DE CHIFFRES SUR L'ÉCRAN */}
+      {/* 3. COMPTEUR DE CHIFFRES CLÉS */}
       <section className="py-12 lg:py-16 bg-[#27293E] text-white relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-24 top-1/2 -translate-y-1/2 h-72 w-72 rounded-full bg-[#14B4AC]/18 blur-3xl"
+          className="animate-orb-drift pointer-events-none absolute -left-24 top-1/2 -translate-y-1/2 h-72 w-72 rounded-full bg-[#14B4AC]/22 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 top-1/2 -translate-y-1/2 h-72 w-72 rounded-full bg-[#DD5350]/18 blur-3xl"
+          className="animate-orb-drift-reverse pointer-events-none absolute -right-24 top-1/2 -translate-y-1/2 h-72 w-72 rounded-full bg-[#EE5A28]/20 blur-3xl"
         />
         <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
@@ -422,19 +696,17 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               const figStyles = [
                 { num: 'text-[#14B4AC]', bar: 'bg-[#14B4AC]' },
                 { num: 'text-[#7FE5DF]', bar: 'bg-[#7FE5DF]' },
-                { num: 'text-[#DD5350]', bar: 'bg-[#DD5350]' },
+                { num: 'text-[#FF8C66]', bar: 'bg-[#EE5A28]' },
                 { num: 'text-[#14B4AC]', bar: 'bg-[#14B4AC]' },
               ][idx % 4];
               return (
                 <motion.div
                   key={fig.label}
-                  initial={{ opacity: 0, y: 12 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.3 }}
-                  transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_SOFT }}
-                  className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] backdrop-blur-sm p-6 lg:p-7 transition-transform duration-200 hover:-translate-y-0.5"
+                  whileHover={{ y: -5, scale: 1.015 }}
+                  transition={{ duration: 0.2, ease: EASE_SOFT }}
+                  className="group relative overflow-hidden rounded-2xl border border-white/12 bg-white/[0.06] backdrop-blur-sm p-6 lg:p-7 hover:border-white/30 hover:bg-white/[0.1] transition-colors"
                 >
-                  <div className={`absolute top-0 left-0 right-0 h-[3px] ${figStyles.bar}`} />
+                  <div className={`absolute top-0 left-0 right-0 h-[3px] transition-transform duration-300 origin-left group-hover:scale-x-105 ${figStyles.bar}`} />
                   <div className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white">
                     <span className={figStyles.num}>
                       <AnimatedCounter
@@ -445,7 +717,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     </span>
                   </div>
                   <div className="mt-2 text-sm font-semibold text-white">{fig.label}</div>
-                  <p className="mt-1 text-xs leading-relaxed text-white/70">{fig.detail}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/75">{fig.detail}</p>
                 </motion.div>
               );
             })}
@@ -458,13 +730,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
             <motion.article
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.5, ease: EASE_SOFT }}
-              className="rounded-2xl bg-[#FDF2F2] border border-[#DD5350]/25 p-8 lg:p-10 transition-transform duration-200 hover:-translate-y-0.5"
+              whileHover={{ y: -3 }}
+              transition={{ duration: 0.2, ease: EASE_SOFT }}
+              className="relative overflow-hidden rounded-2xl bg-[#FFF6F3] border border-[#EE5A28]/25 p-8 lg:p-10 shadow-sm"
             >
-              <div className="text-xs font-semibold tracking-wider text-[#DD5350]">
+              <div className="absolute top-0 inset-x-0 h-[3px] bg-[#EE5A28]" aria-hidden="true" />
+              <div className="text-xs font-semibold tracking-wider text-[#D84B1D]">
                 NOS OBJECTIFS
               </div>
               <h2 className="mt-3 font-display text-2xl lg:text-[28px] font-bold text-[#27293E] leading-snug">
@@ -476,12 +747,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </motion.article>
 
             <motion.article
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.5, delay: 0.08, ease: EASE_SOFT }}
-              className="rounded-2xl bg-[#EEF8F7] border border-[#14B4AC]/30 p-8 lg:p-10 transition-transform duration-200 hover:-translate-y-0.5"
+              whileHover={{ y: -3 }}
+              transition={{ duration: 0.2, ease: EASE_SOFT }}
+              className="relative overflow-hidden rounded-2xl bg-[#EEF8F7] border border-[#14B4AC]/30 p-8 lg:p-10 shadow-sm"
             >
+              <div className="absolute top-0 inset-x-0 h-[3px] bg-[#14B4AC]" aria-hidden="true" />
               <div className="text-xs font-semibold tracking-wider text-[#0D8A84]">
                 NOTRE MISSION
               </div>
@@ -496,40 +766,41 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 5. LOGOS DE PARTENAIRES (Marquee + Institutional Lockups) */}
+      {/* 5. LOGOS DE PARTENAIRES */}
       <section className="py-12 lg:py-14 bg-[#F8F9FC] overflow-hidden">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10 mb-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <div className="text-xs font-semibold tracking-wider text-[#0D8A84]">
-              NOS PARTENAIRES & ÉCOSYSTÈME
+              NOS PARTENAIRES &amp; ÉCOSYSTÈME
             </div>
             <h2 className="mt-1.5 font-display text-2xl lg:text-[28px] font-bold text-[#27293E]">
-              Ils font vivre l’écosystème Cité Descartes & l’alternance
+              Ils font vivre l’écosystème Cité Descartes &amp; l’alternance
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('entreprises', { tab: 'offre' })}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#DD5350] hover:text-[#27293E] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#EE5A28] hover:text-[#27293E] transition-colors cursor-pointer"
           >
             <span>Devenir entreprise partenaire</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Continuous Smooth Partner Logo Marquee */}
         <div className="relative w-full overflow-hidden">
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 sm:w-28 bg-gradient-to-r from-[#F8F9FC] to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 sm:w-28 bg-gradient-to-l from-[#F8F9FC] to-transparent" />
           <div className="flex w-max animate-marquee gap-4 px-4">
             {[...PARTNERS, ...PARTNERS].map((partner, index) => {
-              const badgeColors = ['bg-[#27293E]', 'bg-[#14B4AC]', 'bg-[#DD5350]'];
+              const badgeColors = ['bg-[#27293E]', 'bg-[#14B4AC]', 'bg-[#EE5A28]'];
               return (
                 <div
                   key={`${partner.name}-${index}`}
-                  className="group flex items-center gap-3.5 rounded-xl border border-slate-200/90 bg-white px-6 py-4 min-w-[250px] transition-all duration-200 hover:border-[#14B4AC] hover:shadow-sm"
+                  className="group flex items-center gap-3.5 rounded-xl border border-slate-200/90 bg-white px-6 py-4 min-w-[250px] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#14B4AC] hover:shadow-md"
                 >
                   <span
                     aria-hidden="true"
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white transition-transform duration-200 group-hover:scale-105 ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 ${
                       badgeColors[index % 3]
                     }`}
                   >
@@ -548,13 +819,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 6. NOS FORMATIONS — 3 Filières phares aux 3 palettes exactes (#27293E / #14B4AC / #DD5350) + Slider 16 BTS */}
+      {/* 6. NOS FORMATIONS — 3 Filières phares aux 3 palettes (#27293E · #0E9B94 · #EE5A28) */}
       <section id="formations" className="py-16 lg:py-24 bg-white border-y border-slate-200/70">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="max-w-3xl">
-              <div className="text-xs font-semibold tracking-wider text-[#0D8A84]">
-                NOS FORMATIONS
+              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0D8A84]">
+                <span className="h-[2px] w-6 bg-[#14B4AC]" aria-hidden="true" />
+                <span>NOS FORMATIONS</span>
               </div>
               <h2 className="mt-3 font-display text-3xl lg:text-[40px] font-bold leading-[1.16] text-[#27293E]">
                 Obtenez un Diplôme d'État reconnu par l'État
@@ -581,11 +853,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   btn: 'text-[#7FE5DF] hover:text-white border-white/15',
                 },
                 {
-                  bg: 'bg-[#14B4AC]',
+                  bg: 'bg-[#0E9B94]',
                   btn: 'text-white hover:text-[#27293E] border-white/25',
                 },
                 {
-                  bg: 'bg-[#DD5350]',
+                  bg: 'bg-[#D84B1D]',
                   btn: 'text-white hover:text-[#27293E] border-white/25',
                 },
               ][idx % 3];
@@ -593,18 +865,20 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               return (
                 <motion.article
                   key={filiere.id}
-                  initial={{ opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.5, delay: idx * 0.08, ease: EASE_SOFT }}
-                  className={`group flex flex-col overflow-hidden rounded-2xl ${cardTheme.bg} text-white shadow-[0_18px_40px_rgba(39,41,62,0.12)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_26px_54px_rgba(39,41,62,0.2)]`}
+                  whileHover={{ y: -8, scale: 1.01 }}
+                  transition={{ duration: 0.25, ease: EASE_SOFT }}
+                  className={`group relative flex flex-col overflow-hidden rounded-2xl ${cardTheme.bg} text-white shadow-[0_18px_40px_rgba(39,41,62,0.12)] hover:shadow-[0_28px_58px_rgba(39,41,62,0.22)]`}
                 >
-                  <div className="aspect-[16/10] w-full overflow-hidden bg-[#27293E]">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#27293E]">
                     <img
                       src={filiere.image}
                       alt={filiere.title}
                       referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"
+                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full"
                     />
                   </div>
                   <div className="flex flex-1 flex-col justify-between p-7 lg:p-8">
@@ -628,7 +902,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                         className="inline-flex items-center gap-2 text-sm font-semibold transition-colors cursor-pointer"
                       >
                         <span>en savoir plus</span>
-                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1.5" />
                       </button>
                     </div>
                   </div>
@@ -639,7 +913,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 7. NOS PROGRAMMES BTS — Pleine section pleine largeur (Style PPA + Filtre conservé) */}
+      {/* 7. NOS PROGRAMMES BTS — Pleine section pleine largeur avec onglets animés et cartes interactives */}
       <section
         id="catalogue-bts"
         className="py-16 lg:py-22 bg-white border-b border-slate-200/70 overflow-hidden"
@@ -655,108 +929,129 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           </div>
 
           <div className="flex flex-wrap gap-1.5 p-1.5 bg-[#EDF2F6] rounded-xl w-fit">
-            {['Tous', ...BTS_CATEGORIES].map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#27293E] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-[#27293E]'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+            {['Tous', ...BTS_CATEGORIES].map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`relative px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    active ? 'text-white' : 'text-slate-600 hover:text-[#27293E]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="bts-cat-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-[#27293E] shadow-sm"
+                    />
+                  )}
+                  <span className="relative z-10">{cat}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Carrousel pleine largeur sur tout l'écran */}
         <div className="relative w-full px-3 sm:px-6 lg:px-10">
-          {/* Flèche flottante gauche */}
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.94 }}
             onClick={() => scrollSlider('left')}
             aria-label="Programmes précédents"
-            className="absolute top-1/2 left-3 sm:left-6 -translate-y-1/2 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-[#27293E] shadow-[0_10px_28px_rgba(39,41,62,0.18)] hover:bg-[#14B4AC] hover:border-[#14B4AC] hover:text-white transition-all cursor-pointer"
+            className="absolute top-1/2 left-3 sm:left-6 -translate-y-1/2 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-[#27293E] shadow-[0_10px_28px_rgba(39,41,62,0.18)] hover:bg-[#14B4AC] hover:border-[#14B4AC] hover:text-white transition-colors cursor-pointer"
           >
             <ChevronLeft className="h-5 w-5" />
-          </button>
+          </motion.button>
 
           <div
             ref={sliderRef}
-            className="flex gap-5 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex gap-5 overflow-x-auto pb-4 pt-2 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {filteredPrograms.map((prog) => (
-              <button
-                key={prog.id}
-                type="button"
-                onClick={() => onNavigate('bts-detail', { bts: prog })}
-                className="group snap-start shrink-0 relative w-[84%] sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-60px)/4)] h-[340px] sm:h-[380px] lg:h-[410px] rounded-2xl overflow-hidden text-left bg-[#27293E] ring-1 ring-slate-900/10 shadow-[0_16px_34px_rgba(39,41,62,0.14)] transition-all duration-300 ease-out hover:-translate-y-1.5 hover:ring-2 hover:ring-[#14B4AC] hover:shadow-[0_26px_54px_rgba(20,180,172,0.24)] cursor-pointer"
-              >
-                <img
-                  src={prog.image}
-                  alt={prog.title}
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#27293E]/30 via-transparent to-[#27293E]/70" />
-                <div className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-t from-[#27293E]/80 via-[#14B4AC]/12 to-transparent" />
-
-                {/* Repères haut de carte (Bac+2 & RNCP) */}
-                <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-lg bg-white/95 backdrop-blur-sm px-3 py-1.5 text-[11.5px] font-semibold text-[#27293E] shadow-sm transition-colors group-hover:bg-white">
-                    Bac+2
-                  </span>
-                  <span className="rounded-lg bg-white/95 backdrop-blur-sm px-3 py-1.5 text-[11.5px] font-semibold text-[#0D8A84] shadow-sm tabular-nums transition-colors group-hover:bg-white">
-                    {prog.rncp}
-                  </span>
-                </div>
-
-                {/* Support titre : orange corail par défaut, bleu indigo + filet turquoise au survol */}
-                <div className="absolute inset-x-3.5 bottom-3.5 overflow-hidden rounded-xl bg-[#DD5350] px-4 sm:px-5 py-4 flex items-center justify-between gap-3 transition-all duration-300 ease-out group-hover:bg-[#27293E] group-hover:shadow-[0_14px_30px_rgba(39,41,62,0.45)]">
+            <AnimatePresence mode="popLayout">
+              {filteredPrograms.map((prog) => (
+                <motion.button
+                  layout
+                  key={prog.id}
+                  type="button"
+                  initial={{ scale: 0.96, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.94, opacity: 0 }}
+                  whileHover={{ y: -8 }}
+                  whileTap={{ scale: 0.985 }}
+                  transition={{ duration: 0.28, ease: EASE_SOFT }}
+                  onClick={() => onNavigate('bts-detail', { bts: prog })}
+                  className="group snap-start shrink-0 relative w-[84%] sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-60px)/4)] h-[340px] sm:h-[380px] lg:h-[410px] rounded-2xl overflow-hidden text-left bg-[#27293E] ring-1 ring-slate-900/10 shadow-[0_16px_34px_rgba(39,41,62,0.14)] hover:ring-2 hover:ring-[#14B4AC] hover:shadow-[0_26px_54px_rgba(20,180,172,0.26)] cursor-pointer"
+                >
+                  <img
+                    src={getProgramCardImage(prog)}
+                    alt={prog.title}
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-112"
+                  />
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-[#14B4AC] via-[#7FE5DF] to-[#14B4AC] scale-x-0 origin-left transition-transform duration-300 group-hover:scale-x-100"
+                    className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/18 to-transparent transition-transform duration-700 group-hover:translate-x-full"
                   />
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-semibold text-white/95 truncate">
-                      {prog.category}
-                    </div>
-                    <h4 className="mt-1 font-display text-[17px] sm:text-[18px] font-bold leading-snug text-white line-clamp-2">
-                      {prog.shortTitle}
-                    </h4>
-                    <div className="max-h-0 overflow-hidden opacity-0 group-hover:max-h-5 group-hover:opacity-100 group-hover:mt-1.5 transition-all duration-300 text-[11.5px] font-semibold text-[#7FE5DF]">
-                      Découvrir le programme
-                    </div>
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#27293E]/30 via-transparent to-[#27293E]/70" />
+                  <div className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-t from-[#27293E]/82 via-[#14B4AC]/14 to-transparent" />
+
+                  <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-lg bg-white/95 backdrop-blur-sm px-3 py-1.5 text-[11.5px] font-semibold text-[#27293E] shadow-sm transition-transform duration-200 group-hover:-translate-y-0.5">
+                      Bac+2
+                    </span>
+                    <span className="rounded-lg bg-white/95 backdrop-blur-sm px-3 py-1.5 text-[11.5px] font-semibold text-[#0D8A84] shadow-sm tabular-nums transition-transform duration-200 group-hover:-translate-y-0.5">
+                      {prog.rncp}
+                    </span>
                   </div>
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/18 text-white transition-all duration-300 group-hover:bg-[#14B4AC] group-hover:text-[#27293E] group-hover:scale-105">
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </button>
-            ))}
+
+                  {/* Support titre : orange par défaut, noir indigo + filet turquoise au survol */}
+                  <div className="absolute inset-x-3.5 bottom-3.5 overflow-hidden rounded-xl bg-[#EE5A28] px-4 sm:px-5 py-4 flex items-center justify-between gap-3 transition-all duration-300 ease-out group-hover:bg-[#27293E] group-hover:shadow-[0_14px_30px_rgba(39,41,62,0.45)]">
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-[#14B4AC] via-[#7FE5DF] to-[#14B4AC] scale-x-0 origin-left transition-transform duration-300 group-hover:scale-x-100"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-white/95 truncate">
+                        {prog.category}
+                      </div>
+                      <h4 className="mt-1 font-display text-[17px] sm:text-[18px] font-bold leading-snug text-white line-clamp-2">
+                        {prog.shortTitle}
+                      </h4>
+                      <div className="max-h-0 overflow-hidden opacity-0 group-hover:max-h-5 group-hover:opacity-100 group-hover:mt-1.5 transition-all duration-300 text-[11.5px] font-semibold text-[#7FE5DF]">
+                        Découvrir le programme
+                      </div>
+                    </div>
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/18 text-white transition-all duration-300 group-hover:bg-[#14B4AC] group-hover:text-[#27293E] group-hover:scale-108">
+                      <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </motion.button>
+              ))}
+            </AnimatePresence>
           </div>
 
-          {/* Flèche flottante droite */}
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.94 }}
             onClick={() => scrollSlider('right')}
             aria-label="Programmes suivants"
-            className="absolute top-1/2 right-3 sm:right-6 -translate-y-1/2 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-[#27293E] shadow-[0_10px_28px_rgba(39,41,62,0.18)] hover:bg-[#14B4AC] hover:border-[#14B4AC] hover:text-white transition-all cursor-pointer"
+            className="absolute top-1/2 right-3 sm:right-6 -translate-y-1/2 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-[#27293E] shadow-[0_10px_28px_rgba(39,41,62,0.18)] hover:bg-[#14B4AC] hover:border-[#14B4AC] hover:text-white transition-colors cursor-pointer"
           >
             <ChevronRight className="h-5 w-5" />
-          </button>
+          </motion.button>
         </div>
       </section>
 
-      {/* 7. NOTRE ÉCOLE — 3 piliers aux couleurs #27293E / #14B4AC / #DD5350 */}
+      {/* 8. NOTRE ÉCOLE — 3 piliers aux couleurs #27293E / #14B4AC / #EE5A28 */}
       <section className="py-16 lg:py-24 bg-[#F8F9FC]">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="max-w-3xl">
-              <div className="text-xs font-semibold tracking-wider text-[#DD5350]">
+              <div className="text-xs font-semibold tracking-wider text-[#EE5A28]">
                 NOTRE ÉCOLE
               </div>
               <h2 className="mt-3 font-display text-3xl lg:text-[36px] font-bold leading-tight text-[#27293E]">
@@ -769,22 +1064,24 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate('outils-pedagogiques')}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#27293E] hover:border-[#14B4AC] hover:text-[#0D8A84] transition-colors whitespace-nowrap self-start lg:self-auto cursor-pointer"
+              className="group inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#27293E] hover:border-[#14B4AC] hover:text-[#0D8A84] transition-colors whitespace-nowrap self-start lg:self-auto cursor-pointer"
             >
               <span>Outils et méthodes pédagogiques</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </button>
           </div>
 
           <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.45, ease: EASE_SOFT }}
-              className="rounded-2xl border border-slate-200/90 bg-white p-7 transition-all duration-200 hover:-translate-y-1 hover:border-[#27293E] shadow-[0_10px_28px_rgba(39,41,62,0.04)]"
+              whileHover={{ y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SOFT }}
+              className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-7 transition-colors duration-200 hover:border-[#27293E] shadow-[0_10px_28px_rgba(39,41,62,0.04)] hover:shadow-[0_18px_40px_rgba(39,41,62,0.1)]"
             >
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#27293E] text-white mb-4">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-[3px] origin-left scale-x-0 bg-[#27293E] transition-transform duration-300 group-hover:scale-x-100"
+              />
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#27293E] text-white mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
                 <Briefcase className="h-5 w-5" />
               </div>
               <h3 className="font-display text-xl font-bold text-[#27293E]">
@@ -796,13 +1093,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.45, delay: 0.06, ease: EASE_SOFT }}
-              className="rounded-2xl border border-slate-200/90 bg-white p-7 transition-all duration-200 hover:-translate-y-1 hover:border-[#14B4AC] shadow-[0_10px_28px_rgba(39,41,62,0.04)]"
+              whileHover={{ y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SOFT }}
+              className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-7 transition-colors duration-200 hover:border-[#14B4AC] shadow-[0_10px_28px_rgba(39,41,62,0.04)] hover:shadow-[0_18px_40px_rgba(20,180,172,0.14)]"
             >
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#14B4AC] text-white mb-4">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-[3px] origin-left scale-x-0 bg-[#14B4AC] transition-transform duration-300 group-hover:scale-x-100"
+              />
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#14B4AC] text-white mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
                 <Target className="h-5 w-5" />
               </div>
               <h3 className="font-display text-xl font-bold text-[#27293E]">
@@ -814,13 +1113,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.45, delay: 0.12, ease: EASE_SOFT }}
-              className="rounded-2xl border border-slate-200/90 bg-white p-7 transition-all duration-200 hover:-translate-y-1 hover:border-[#DD5350] shadow-[0_10px_28px_rgba(39,41,62,0.04)]"
+              whileHover={{ y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SOFT }}
+              className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-7 transition-colors duration-200 hover:border-[#EE5A28] shadow-[0_10px_28px_rgba(39,41,62,0.04)] hover:shadow-[0_18px_40px_rgba(238,90,40,0.14)]"
             >
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#DD5350] text-white mb-4">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-[3px] origin-left scale-x-0 bg-[#EE5A28] transition-transform duration-300 group-hover:scale-x-100"
+              />
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#EE5A28] text-white mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <h3 className="font-display text-xl font-bold text-[#27293E]">
@@ -834,12 +1135,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 8. NOS CAMPUS — Hub Architectural Futuriste & Interactif */}
+      {/* 9. NOS CAMPUS — Hub Architectural Futuriste & Interactif */}
       <section
         id="campus"
         className="relative overflow-hidden py-20 lg:py-28 bg-[#27293E] text-white border-t border-white/10"
       >
-        {/* Grille architecturale & halo lumineux tri-couleurs */}
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
           <div
             className="absolute inset-0 opacity-[0.06]"
@@ -849,13 +1149,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               backgroundSize: '64px 64px',
             }}
           />
-          <div className="absolute -top-32 right-0 h-[440px] w-[440px] rounded-full bg-[#14B4AC]/18 blur-3xl" />
-          <div className="absolute -bottom-32 -left-24 h-[420px] w-[420px] rounded-full bg-[#DD5350]/16 blur-3xl" />
+          <div className="animate-orb-drift absolute -top-32 right-0 h-[440px] w-[440px] rounded-full bg-[#14B4AC]/18 blur-3xl" />
+          <div className="animate-orb-drift-reverse absolute -bottom-32 -left-24 h-[420px] w-[420px] rounded-full bg-[#EE5A28]/16 blur-3xl" />
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#14B4AC]/60 to-transparent" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
-          {/* En-tête + Chiffres Clés Cité Descartes */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-10 border-b border-white/12">
             <div className="max-w-2xl">
               <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wider text-[#7FE5DF]">
@@ -870,7 +1169,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               </p>
             </div>
 
-            {/* Indicateurs réels de l'écosystème Descartes */}
             <div className="grid grid-cols-3 gap-5 sm:gap-8 shrink-0 lg:pb-1">
               <div>
                 <div className="font-display text-2xl sm:text-3xl font-bold text-[#7FE5DF] tabular-nums">
@@ -885,7 +1183,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 <div className="mt-1 text-xs text-white/70">Étudiants sur le pôle</div>
               </div>
               <div className="border-l border-white/15 pl-5 sm:pl-8">
-                <div className="font-display text-2xl sm:text-3xl font-bold text-[#FFB4B2] tabular-nums">
+                <div className="font-display text-2xl sm:text-3xl font-bold text-[#FF8C66] tabular-nums">
                   <AnimatedCounter target={500} prefix="+" />
                 </div>
                 <div className="mt-1 text-xs text-white/70">Entreprises partenaires</div>
@@ -893,69 +1191,71 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* Scène interactive principale : 2 Campus complémentaires */}
           <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
             {/* Campus 1 : Champs-sur-Marne / Noisiel (Cité Descartes) */}
-            <motion.article
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.55, ease: EASE_SOFT }}
-              className="lg:col-span-7 flex flex-col justify-between overflow-hidden rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-xl shadow-[0_28px_70px_rgba(0,0,0,0.3)]"
-            >
+            <article className="lg:col-span-7 flex flex-col justify-between overflow-hidden rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-xl shadow-[0_28px_70px_rgba(0,0,0,0.3)]">
               <div>
-                {/* Viewport photographique interactif multi-angles */}
                 <div className="relative h-[280px] sm:h-[340px] w-full overflow-hidden bg-[#1D1F30]">
-                  {[
-                    {
-                      label: 'Campus & Architecture',
-                      src: IMAGES.campusChamps,
-                      alt: 'Campus de Champs-sur-Marne à la Cité Descartes',
-                    },
-                    {
-                      label: 'Vie étudiante & Projets',
-                      src: IMAGES.alternance,
-                      alt: 'Étudiants en formation et projets collaboratifs à Marne-la-Vallée',
-                    },
-                    {
-                      label: 'Pôle Tech & Innovation',
-                      src: IMAGES.techData,
-                      alt: 'Espaces numériques et filière technologie à la Cité Descartes',
-                    },
-                  ].map((scene, sIdx) => (
-                    <img
-                      key={scene.label}
-                      src={scene.src}
-                      alt={scene.alt}
-                      referrerPolicy="no-referrer"
-                      className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${
-                        campusGalleryIdx === sIdx
-                          ? 'opacity-100 scale-100'
-                          : 'opacity-0 scale-105 pointer-events-none'
-                      }`}
-                    />
-                  ))}
+                  <AnimatePresence mode="sync">
+                    {[
+                      {
+                        label: 'Campus & Architecture',
+                        src: IMAGES.campusChamps,
+                        alt: 'Campus de Champs-sur-Marne à la Cité Descartes',
+                      },
+                      {
+                        label: 'Vie étudiante & Projets',
+                        src: STUDIO_SCENES.atelier,
+                        alt: 'Étudiants en formation et projets collaboratifs à Marne-la-Vallée',
+                      },
+                      {
+                        label: 'Labos Tech & Innovation',
+                        src: STUDIO_SCENES.cyberLab,
+                        alt: 'Espaces numériques et filière technologie à la Cité Descartes',
+                      },
+                    ]
+                      .filter((_, sIdx) => sIdx === campusGalleryIdx)
+                      .map((scene) => (
+                        <motion.img
+                          key={scene.label}
+                          src={scene.src}
+                          alt={scene.alt}
+                          referrerPolicy="no-referrer"
+                          initial={{ opacity: 0, scale: 1.07 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.65, ease: EASE_SOFT }}
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                      ))}
+                  </AnimatePresence>
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E] via-[#27293E]/30 to-transparent" />
-                  {/* Repères architecturaux fins */}
                   <div className="pointer-events-none absolute top-4 left-4 h-5 w-5 border-t border-l border-[#14B4AC]/70" />
                   <div className="pointer-events-none absolute top-4 right-4 h-5 w-5 border-t border-r border-[#14B4AC]/70" />
 
-                  {/* Sélecteur de vue interactif intégré */}
                   <div className="absolute top-4 right-4 z-10 hidden sm:flex items-center gap-1 rounded-xl border border-white/15 bg-[#27293E]/75 backdrop-blur-md p-1">
-                    {['Campus', 'Vie étudiante', 'Labos Tech'].map((tabLabel, sIdx) => (
-                      <button
-                        key={tabLabel}
-                        type="button"
-                        onClick={() => setCampusGalleryIdx(sIdx)}
-                        className={`px-3 py-1.5 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-                          campusGalleryIdx === sIdx
-                            ? 'bg-[#14B4AC] text-[#27293E]'
-                            : 'text-white/80 hover:text-white'
-                        }`}
-                      >
-                        {tabLabel}
-                      </button>
-                    ))}
+                    {['Campus', 'Vie étudiante', 'Labos Tech'].map((tabLabel, sIdx) => {
+                      const active = campusGalleryIdx === sIdx;
+                      return (
+                        <button
+                          key={tabLabel}
+                          type="button"
+                          onClick={() => setCampusGalleryIdx(sIdx)}
+                          className={`relative px-3 py-1.5 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
+                            active ? 'text-[#27293E]' : 'text-white/80 hover:text-white'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="campus-scene-tab"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className="absolute inset-0 rounded-lg bg-[#14B4AC]"
+                            />
+                          )}
+                          <span className="relative z-10">{tabLabel}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="absolute bottom-5 left-6 right-6">
@@ -964,7 +1264,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                         <MapPin className="h-3.5 w-3.5 text-[#14B4AC]" />
                         <span>Campus de Champs-sur-Marne · Cité Descartes</span>
                       </span>
-                      <span aria-hidden="true" className="text-white/30">·</span>
+                      <span aria-hidden="true" className="text-white/30">
+                        ·
+                      </span>
                       <span className="text-white/80 tabular-nums">{SCHOOL_INFO.address}</span>
                     </div>
                     <h3 className="mt-1.5 font-display text-2xl sm:text-[26px] font-bold text-white">
@@ -973,7 +1275,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   </div>
                 </div>
 
-                {/* Sélecteur mobile de vue */}
                 <div className="flex sm:hidden items-center gap-1.5 px-6 pt-4">
                   {['Campus', 'Vie étudiante', 'Labos Tech'].map((tabLabel, sIdx) => (
                     <button
@@ -999,7 +1300,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     Située à cheval sur Champs-sur-Marne et Noisy-le-Grand, la Cité Descartes s’étend sur plus de 120 hectares et rassemble environ 17 000 étudiants, plus de 500 entreprises partenaires ainsi que l’incubateur Descartes. Tous nos campus sont accessibles aux personnes en situation de handicap.
                   </p>
 
-                  {/* Sélecteur interactif des accès & transports */}
                   <div className="pt-4 border-t border-white/12">
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7FE5DF]">
@@ -1033,11 +1333,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                         const Icon = tr.icon;
                         const active = activeTransportIdx === tIdx;
                         return (
-                          <button
+                          <motion.button
                             key={tr.mode}
                             type="button"
+                            whileTap={{ scale: 0.97 }}
                             onClick={() => setActiveTransportIdx(tIdx)}
-                            className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                            className={`relative flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
                               active
                                 ? 'border-[#14B4AC] bg-[#14B4AC]/18 text-white'
                                 : 'border-white/12 bg-white/[0.04] text-white/75 hover:bg-white/[0.09] hover:text-white'
@@ -1052,17 +1353,27 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                               <div className="text-xs font-bold leading-tight">{tr.mode}</div>
                               <div className="text-[11px] text-white/65 truncate">{tr.short}</div>
                             </div>
-                          </button>
+                          </motion.button>
                         );
                       })}
                     </div>
 
-                    <div className="mt-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs text-white/90">
-                      {[
-                        'RER A. Gare de Noisy-Champs (sortie 3 – Cité Descartes)',
-                        'Bus. Lignes 312 et 313 ( Arrêt Einstein-Galilée).',
-                        'Route. Autoroute A4, sortie n° 10 (Champs-sur-Marne – Cité Descartes).',
-                      ][activeTransportIdx]}
+                    <div className="mt-2.5 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs text-white/90">
+                      <AnimatePresence mode="wait">
+                        <motion.div
+                          key={activeTransportIdx}
+                          initial={{ opacity: 0, x: 8 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -8 }}
+                          transition={{ duration: 0.2, ease: EASE_SOFT }}
+                        >
+                          {[
+                            'RER A. Gare de Noisy-Champs (sortie 3 – Cité Descartes)',
+                            'Bus. Lignes 312 et 313 ( Arrêt Einstein-Galilée).',
+                            'Route. Autoroute A4, sortie n° 10 (Champs-sur-Marne – Cité Descartes).',
+                          ][activeTransportIdx]}
+                        </motion.div>
+                      </AnimatePresence>
                     </div>
                   </div>
                 </div>
@@ -1083,19 +1394,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   onClick={() => onNavigate('contact')}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-4 py-3 text-xs font-semibold text-white hover:border-[#14B4AC] hover:text-[#7FE5DF] transition-colors cursor-pointer"
                 >
-                  <span>Accès & horaires</span>
+                  <span>Accès &amp; horaires</span>
                 </button>
               </div>
-            </motion.article>
+            </article>
 
             {/* Campus 2 : Notre Campus à Distance */}
-            <motion.article
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: EASE_SOFT }}
-              className="lg:col-span-5 flex flex-col justify-between overflow-hidden rounded-3xl border border-[#14B4AC]/35 bg-gradient-to-b from-[#14B4AC]/14 via-white/[0.06] to-white/[0.03] backdrop-blur-xl shadow-[0_28px_70px_rgba(0,0,0,0.28)]"
-            >
+            <article className="lg:col-span-5 flex flex-col justify-between overflow-hidden rounded-3xl border border-[#14B4AC]/35 bg-gradient-to-b from-[#14B4AC]/14 via-white/[0.06] to-white/[0.03] backdrop-blur-xl shadow-[0_28px_70px_rgba(0,0,0,0.28)]">
               <div>
                 <div className="relative h-[240px] sm:h-[260px] w-full overflow-hidden bg-[#1D1F30]">
                   <img
@@ -1105,13 +1410,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.04]"
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E] via-[#27293E]/35 to-transparent" />
-                  <div className="pointer-events-none absolute top-4 left-4 h-5 w-5 border-t border-l border-[#DD5350]/80" />
-                  <div className="pointer-events-none absolute top-4 right-4 h-5 w-5 border-t border-r border-[#DD5350]/80" />
+                  <div className="pointer-events-none absolute top-4 left-4 h-5 w-5 border-t border-l border-[#EE5A28]/80" />
+                  <div className="pointer-events-none absolute top-4 right-4 h-5 w-5 border-t border-r border-[#EE5A28]/80" />
 
                   <div className="absolute bottom-5 left-6 right-6 text-white">
                     <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7FE5DF]">
                       <Globe className="h-3.5 w-3.5 text-[#14B4AC]" />
-                      <span>E-learning & Supports postaux</span>
+                      <span>E-learning &amp; Supports postaux</span>
                     </div>
                     <h3 className="mt-1 font-display text-2xl sm:text-[26px] font-bold">
                       Notre Campus à Distance
@@ -1124,7 +1429,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     Une fois inscrit à MARNE LA VALLÉE BTS, vous recevrez par la Poste vos premiers supports de cours ainsi que tous les conseils nécessaires pour organiser votre étude. Chaque devoir renvoyé est corrigé et annoté par vos professeurs pour progresser et consolider vos connaissances.
                   </p>
 
-                  {/* Parcours hybride interactif en 3 étapes */}
                   <div className="space-y-2.5 pt-4 border-t border-white/12">
                     {[
                       {
@@ -1132,7 +1436,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                         title: 'Supports papier & plateforme numérique',
                         text: 'Envoi postal des premiers supports de cours sur papier et accès numérique permanent',
                         icon: MailCheck,
-                        accent: 'text-[#FFB4B2]',
+                        accent: 'text-[#FF8C66]',
                       },
                       {
                         step: '02',
@@ -1185,24 +1489,24 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('campus-distance')}
-                  className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#DD5350] px-5 py-3 text-xs font-semibold text-white hover:bg-[#C3403D] transition-colors cursor-pointer shadow-[0_12px_28px_rgba(221,83,80,0.3)]"
+                  className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#EE5A28] px-5 py-3 text-xs font-semibold text-white hover:bg-[#D84B1D] transition-colors cursor-pointer shadow-[0_12px_28px_rgba(238,90,40,0.3)]"
                 >
                   <span>Découvrir notre Campus à Distance</span>
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
               </div>
-            </motion.article>
+            </article>
           </div>
         </div>
       </section>
 
-      {/* 9. STATUT ÉTUDIANT, FORMATION INITIALE vs ALTERNANCE & VISA */}
+      {/* 10. STATUT ÉTUDIANT, FORMATION INITIALE vs ALTERNANCE & VISA */}
       <section className="py-16 lg:py-24 bg-white border-y border-slate-200/70">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10 space-y-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-7">
               <div className="text-xs font-semibold tracking-wider text-[#0D8A84]">
-                VIE ÉTUDIANTE & STATUT
+                VIE ÉTUDIANTE &amp; STATUT
               </div>
               <h2 className="mt-2 font-display text-3xl lg:text-[34px] font-bold leading-snug text-[#27293E]">
                 Statut Étudiant, Certificat de scolarité, Carte étudiant
@@ -1216,24 +1520,38 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => setStudyModePreview('alternance')}
-                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    className={`relative px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       studyModePreview === 'alternance'
-                        ? 'bg-[#27293E] text-white shadow-sm'
+                        ? 'text-white'
                         : 'text-slate-600 hover:text-[#27293E]'
                     }`}
                   >
-                    Formation en Alternance
+                    {studyModePreview === 'alternance' && (
+                      <motion.span
+                        layoutId="study-mode-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-[#27293E] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">Formation en Alternance</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setStudyModePreview('initial')}
-                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    className={`relative px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       studyModePreview === 'initial'
-                        ? 'bg-[#14B4AC] text-white shadow-sm'
+                        ? 'text-white'
                         : 'text-slate-600 hover:text-[#27293E]'
                     }`}
                   >
-                    Formation Initiale
+                    {studyModePreview === 'initial' && (
+                      <motion.span
+                        layoutId="study-mode-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-[#14B4AC] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">Formation Initiale</span>
                   </button>
                 </div>
 
@@ -1256,7 +1574,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={() => onNavigate('candidater', { tab: 'post-bac' })}
-                      className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D8A84] hover:text-[#DD5350] cursor-pointer"
+                      className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D8A84] hover:text-[#EE5A28] cursor-pointer"
                     >
                       <span>Admissions Post-BAC</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -1281,7 +1599,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={() => onNavigate('alternance', { tab: 'guide' })}
-                      className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D8A84] hover:text-[#DD5350] cursor-pointer"
+                      className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D8A84] hover:text-[#EE5A28] cursor-pointer"
                     >
                       <span>Découvrir l’alternance</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -1292,13 +1610,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="rounded-2xl overflow-hidden border border-slate-200/80 bg-[#F8F9FC]">
+              <div className="group rounded-2xl overflow-hidden border border-slate-200/80 bg-[#F8F9FC] shadow-sm">
                 <div className="aspect-[4/3] w-full overflow-hidden">
                   <img
                     src={IMAGES.alternance}
                     alt="Étudiant préparant un Diplôme d’État chez MARNE LA VALLÉE BTS"
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 </div>
                 <div className="p-7">
@@ -1311,7 +1629,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate('candidater', { tab: 'hors-france' })}
-                    className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#DD5350] hover:text-[#27293E] transition-colors cursor-pointer"
+                    className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#EE5A28] hover:text-[#27293E] transition-colors cursor-pointer"
                   >
                     <span>En savoir plus</span>
                     <ArrowRight className="h-4 w-4" />
@@ -1323,12 +1641,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 10. AVIS GOOGLE À L'ACCUEIL */}
+      {/* 11. AVIS GOOGLE */}
       <section className="py-16 lg:py-24 bg-[#F8F9FC]">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
-              <div className="text-xs font-semibold tracking-wider text-[#DD5350]">
+              <div className="text-xs font-semibold tracking-wider text-[#EE5A28]">
                 AVIS GOOGLE
               </div>
               <h2 className="mt-2 font-display text-3xl lg:text-[36px] font-bold text-[#27293E]">
@@ -1337,7 +1655,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </div>
 
             <div className="flex items-center gap-4 rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-sm">
-              <div className="flex items-center gap-1 text-[#DD5350]" aria-label="Note 4,9 sur 5">
+              <div className="flex items-center gap-1 text-[#EE5A28]" aria-label="Note 4,9 sur 5">
                 {[1, 2, 3, 4, 5].map((s) => (
                   <Star key={s} className="h-4 w-4 fill-current" />
                 ))}
@@ -1350,18 +1668,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {GOOGLE_REVIEWS.map((review, idx) => (
+            {GOOGLE_REVIEWS.map((review) => (
               <motion.article
                 key={review.name}
-                initial={{ opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.45, delay: idx * 0.07, ease: EASE_SOFT }}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-7 shadow-[0_8px_24px_rgba(39,41,62,0.04)] hover:-translate-y-0.5 hover:border-[#14B4AC] transition-all"
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.2, ease: EASE_SOFT }}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-7 shadow-[0_8px_24px_rgba(39,41,62,0.04)] hover:border-[#14B4AC] transition-colors"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-0.5 text-[#DD5350]">
+                    <div className="flex items-center gap-0.5 text-[#EE5A28]">
                       {Array.from({ length: review.rating }).map((_, i) => (
                         <Star key={i} className="h-3.5 w-3.5 fill-current" />
                       ))}
@@ -1386,9 +1702,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 11. L'ÉTUDIANT — Les raisons de nous choisir + FAQ */}
+      {/* 12. L'ÉTUDIANT — Les raisons de nous choisir + FAQ */}
       <section className="relative overflow-hidden py-20 lg:py-28 bg-[#27293E] text-white border-t border-white/10">
-        {/* Arrière-plan photographique transparent + voile atmosphérique */}
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
           <img
             src={IMAGES.alternance}
@@ -1397,7 +1712,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#27293E]/90 via-[#27293E]/72 to-[#27293E]/94" />
           <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#14B4AC]/18 blur-3xl" />
-          <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-[#DD5350]/16 blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-[#EE5A28]/16 blur-3xl" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10 space-y-16 lg:space-y-20">
@@ -1415,7 +1730,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => onNavigate('candidater', { tab: 'post-bac' })}
-                className="group inline-flex items-center gap-2.5 rounded-xl bg-[#DD5350] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#C3403D] transition-all whitespace-nowrap self-start md:self-auto cursor-pointer shadow-[0_12px_28px_rgba(221,83,80,0.34)]"
+                className="group inline-flex items-center gap-2.5 rounded-xl bg-[#EE5A28] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#D84B1D] transition-all whitespace-nowrap self-start md:self-auto cursor-pointer shadow-[0_12px_28px_rgba(238,90,40,0.34)]"
               >
                 <span>Je candidate maintenant</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -1426,22 +1741,20 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               {REASONS_TO_CHOOSE.map((reason, idx) => {
                 const accentTop = [
                   'bg-[#14B4AC]',
-                  'bg-[#DD5350]',
+                  'bg-[#EE5A28]',
                   'bg-[#7FE5DF]',
                 ][idx % 3];
                 const badgeStyle = [
                   'bg-[#14B4AC] text-white shadow-[0_6px_16px_rgba(20,180,172,0.3)]',
-                  'bg-[#DD5350] text-white shadow-[0_6px_16px_rgba(221,83,80,0.3)]',
+                  'bg-[#EE5A28] text-white shadow-[0_6px_16px_rgba(238,90,40,0.3)]',
                   'bg-white/15 text-[#7FE5DF] border border-white/20',
                 ][idx % 3];
                 return (
                   <motion.div
                     key={reason.title}
-                    initial={{ opacity: 0, y: 16 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.15 }}
-                    transition={{ duration: 0.45, delay: idx * 0.05, ease: EASE_SOFT }}
-                    className="group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.07] backdrop-blur-md p-7 transition-all duration-300 hover:-translate-y-1 hover:bg-white/[0.12] hover:border-white/30"
+                    whileHover={{ y: -4 }}
+                    transition={{ duration: 0.2, ease: EASE_SOFT }}
+                    className="group relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.07] backdrop-blur-md p-7 transition-colors duration-300 hover:bg-white/[0.12] hover:border-white/30"
                   >
                     <div className={`absolute top-0 inset-x-0 h-[3px] ${accentTop}`} />
                     <div className="flex items-center justify-between gap-4 mb-5">
@@ -1464,11 +1777,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* Foire aux questions */}
           <div className="pt-14 border-t border-white/15 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             <div className="lg:col-span-4">
-              <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wider text-[#FFB4B2]">
-                <span className="h-[2px] w-7 bg-[#DD5350]" />
+              <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wider text-[#FF8C66]">
+                <span className="h-[2px] w-7 bg-[#EE5A28]" />
                 <span>FOIRE AUX QUESTIONS</span>
               </div>
               <h2 className="mt-2.5 font-display text-2xl lg:text-3xl font-bold text-white leading-snug">
@@ -1510,7 +1822,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                       <span
                         className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
                           isOpen
-                            ? 'bg-[#FDF2F2] text-[#DD5350]'
+                            ? 'bg-[#FFF3EF] text-[#EE5A28]'
                             : 'bg-white/10 text-[#7FE5DF]'
                         }`}
                       >
@@ -1521,11 +1833,19 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                         />
                       </span>
                     </button>
-                    {isOpen && (
-                      <div className="px-6 pb-5 pt-3 text-[14.5px] leading-relaxed text-[#3B4E63] border-t border-slate-200/80 bg-white">
-                        {item.a}
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.22, ease: EASE_SOFT }}
+                          className="px-6 pb-5 pt-3 text-[14.5px] leading-relaxed text-[#3B4E63] border-t border-slate-200/80 bg-white"
+                        >
+                          {item.a}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}
@@ -1534,12 +1854,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 12. DERNIÈRES PUBLICATIONS SUR INSTAGRAM (Vers le bas de l'accueil) */}
+      {/* 13. DERNIÈRES PUBLICATIONS SUR INSTAGRAM */}
       <section className="py-16 lg:py-20 bg-[#EEF8F7] text-[#27293E] border-t border-[#14B4AC]/20">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#DD5350]">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#EE5A28]">
                 <Instagram className="h-4 w-4" />
                 <span>@marnelavalleebts</span>
               </div>
@@ -1550,33 +1870,39 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => setSelectedPost(INSTAGRAM_POSTS[0])}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#27293E]/15 bg-white px-5 py-2.5 text-xs font-semibold text-[#27293E] hover:bg-[#DD5350] hover:text-white hover:border-[#DD5350] transition-colors self-start sm:self-auto cursor-pointer"
+              className="group inline-flex items-center gap-2 rounded-xl border border-[#27293E]/15 bg-white px-5 py-2.5 text-xs font-semibold text-[#27293E] hover:bg-[#EE5A28] hover:text-white hover:border-[#EE5A28] transition-colors self-start sm:self-auto cursor-pointer"
             >
               <span>Explorer le fil campus</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {INSTAGRAM_POSTS.map((post, idx) => (
+            {INSTAGRAM_POSTS.map((post) => (
               <motion.button
                 key={post.id}
                 type="button"
+                whileHover={{ y: -6 }}
+                whileTap={{ scale: 0.985 }}
+                transition={{ duration: 0.22, ease: EASE_SOFT }}
                 onClick={() => setSelectedPost(post)}
-                initial={{ opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_SOFT }}
-                className="group relative aspect-[4/5] overflow-hidden rounded-2xl border border-slate-200/80 bg-[#27293E] text-left shadow-[0_12px_28px_rgba(39,41,62,0.09)] cursor-pointer hover:border-[#14B4AC]"
+                className="group relative aspect-[4/5] overflow-hidden rounded-2xl border border-slate-200/80 bg-[#27293E] text-left shadow-[0_12px_28px_rgba(39,41,62,0.09)] hover:shadow-[0_22px_46px_rgba(39,41,62,0.18)] cursor-pointer hover:border-[#14B4AC]"
               >
                 <img
                   src={post.image}
                   alt={post.title}
                   referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#27293E]/92 via-[#27293E]/30 to-transparent" />
-                <div className="absolute bottom-4 left-4 right-4">
+                <span className="pointer-events-none absolute top-3.5 right-3.5 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#27293E]/70 text-white opacity-0 -translate-y-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
+                  <Instagram className="h-4 w-4 text-[#7FE5DF]" />
+                </span>
+                <div className="absolute bottom-4 left-4 right-4 transition-transform duration-300 group-hover:-translate-y-1">
                   <div className="text-[11px] font-medium text-[#7FE5DF]">{post.date}</div>
                   <div className="mt-1 font-display text-base font-bold text-white leading-snug">
                     {post.title}
@@ -1643,7 +1969,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                       setSelectedPost(null);
                       onNavigate('candidater', { tab: 'post-bac' });
                     }}
-                    className="w-full rounded-xl bg-[#DD5350] py-2.5 text-xs font-semibold text-white hover:bg-[#C3403D] transition-colors cursor-pointer"
+                    className="w-full rounded-xl bg-[#EE5A28] py-2.5 text-xs font-semibold text-white hover:bg-[#D84B1D] transition-colors cursor-pointer"
                   >
                     Je candidate maintenant
                   </button>
